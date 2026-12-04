@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"log"
-	"math/cmplx"
 	"os"
 	"strings"
 	"time"
@@ -53,32 +52,26 @@ func part2(s string) int {
 	result := 0
 	for i := range list {
 		for j := i + 1; j < len(list); j++ {
-			for k := j + 1; k < len(list); k++ {
-				a, b, c := list[i], list[j], list[k]
+			a, b := list[i], list[j]
+			for _, c := range []complex128{a + complex(0, 1)*(b-a), a - complex(0, 1)*(b-a)} {
 
-				if cmplx.Abs(a-b) != cmplx.Abs(a-c) {
-
+				x, y := int(imag(c)), int(real(c))
+				if x < 0 || y < 0 || x >= m || y >= n || grid[x][y] == '.' {
 					continue
 				}
 
 				d := b + c - a
-				x, y := int(imag(d)), int(real(d))
-
-				if cmplx.Abs(a-d) != cmplx.Abs(b-c) {
+				x, y = int(imag(d)), int(real(d))
+				if x < 0 || y < 0 || x >= m || y >= n || grid[x][y] == '.' {
 					continue
 				}
 
-				if x < 0 || y < 0 || x >= m || y >= n {
-					continue
-				}
-				if grid[x][y] == '#' {
-					result++
-				}
+				result++
 			}
 		}
 	}
 
-	return result
+	return result / 4
 }
 
 func main() {
