@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aclements/go-z3/z3"
+	z3 "github.com/Z3Prover/z3/src/api/go"
 	"github.com/gammazero/deque"
 )
 
@@ -104,19 +104,19 @@ func part1(s string) int {
 
 func fewestPressesJoltage(m machine, ctx *z3.Context) int {
 	n := len(m.joltage)
-	s := z3.NewSolver(ctx)
-	vars := []z3.Int{}
-	total := ctx.IntConst("total")
+	s := ctx.NewSolver()
+	vars := []*z3.Expr{}
+	total := ctx.MkIntConst("total")
 	for i := range m.buttons {
-		vars = append(vars, ctx.IntConst(fmt.Sprintf("%d", i)))
-		s.Assert(vars[i].GE(ctx.FromInt(0, ctx.IntSort()).(z3.Int)))
+		vars = append(vars, ctx.MkIntConst(fmt.Sprintf("%d", i)))
+		s.Assert(ctx.MkGe(vars[i], ctx.MkInt(0, ctx.MkIntSort())))
 	}
 
-	s.Assert(total.GE(ctx.FromInt(0, ctx.IntSort()).(z3.Int)))
-	s.Assert(total.Eq(vars[0].Add(vars[1:]...)))
-	joltageVars := make([][]z3.Int, n)
+	s.Assert(ctx.MkGe(total, ctx.MkInt(0, ctx.MkIntSort())))
+	s.Assert(ctx.MkEq(total, ctx.MkAdd(vars...)))
+	joltageVars := make([][]*z3.Expr, n)
 	for i := range n {
-		joltageVars[i] = []z3.Int{}
+		joltageVars[i] = []*z3.Expr{}
 	}
 	for i := range m.buttons {
 		for _, j := range m.buttons[i] {
@@ -124,20 +124,18 @@ func fewestPressesJoltage(m machine, ctx *z3.Context) int {
 		}
 	}
 	for i := range m.joltage {
-		sum := joltageVars[i][0].Add(joltageVars[i][1:]...)
-		j := ctx.FromInt(int64(m.joltage[i]), ctx.IntSort()).(z3.Int)
-		s.Assert(sum.Eq(j))
+		sum := ctx.MkAdd(joltageVars[i]...)
+		j := ctx.MkInt(m.joltage[i], ctx.MkIntSort())
+		s.Assert(ctx.MkEq(sum, j))
 	}
 	result := -1
-	for {
-		sat, err := s.Check()
-		if !sat || err != nil {
-			break
-		}
+	for s.Check() == z3.Satisfiable {
 		model := s.Model()
-		val, _, _ := model.Eval(ctx.IntConst("total"), true).(z3.Int).AsInt64()
-		result = int(val)
-		s.Assert(total.LT(ctx.FromInt(val, ctx.IntSort()).(z3.Int)))
+		val, _ := model.Eval(total, true)
+
+		result, _ = strconv.Atoi(val.String())
+
+		s.Assert(ctx.MkLt(total, ctx.MkInt(result, ctx.MkIntSort())))
 	}
 	return result
 }
@@ -145,9 +143,8 @@ func fewestPressesJoltage(m machine, ctx *z3.Context) int {
 func part2(s string) int {
 	machines := format(s)
 	result := 0
-	ctx := z3.NewContext(nil)
-	for i, m := range machines {
-		fmt.Println(i+1, "/", len(machines))
+	ctx := z3.NewContext()
+	for _, m := range machines {
 		result += fewestPressesJoltage(m, ctx)
 	}
 	return result
